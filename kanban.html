@@ -1,0 +1,2657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kanban Board — SQLite Persistent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sql.js@1.8.0/dist/sql-wasm.js"></script>
+  <style>
+/* ========================================
+   CSS Custom Properties - Dark Mode (Default)
+   ======================================== */
+:root {
+  /* Core Colors - Dark */
+  --bg-primary: #08080c;
+  --bg-secondary: #0f0f15;
+  --bg-tertiary: #16161e;
+  --bg-card: #12121a;
+  --bg-hover: #1a1a24;
+  --bg-active: #222230;
+
+  /* Borders */
+  --border-subtle: #252535;
+  --border-default: #2e2e42;
+  --border-strong: #3a3a52;
+
+  /* Text */
+  --text-primary: #f4f4f8;
+  --text-secondary: #a8a8c0;
+  --text-muted: #6e6e8a;
+  --text-inverse: #08080c;
+
+  /* Accent - Emerald/Teal primary */
+  --accent-primary: #00e6a0;
+  --accent-primary-dim: rgba(0, 230, 160, 0.12);
+  --accent-primary-glow: rgba(0, 230, 160, 0.25);
+  --accent-secondary: #5c67f2;
+  --accent-secondary-dim: rgba(92, 103, 242, 0.12);
+  --accent-warning: #f5c000;
+  --accent-warning-dim: rgba(245, 192, 0, 0.12);
+  --accent-danger: #ff5c5c;
+  --accent-danger-dim: rgba(255, 92, 92, 0.12);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.7);
+  --shadow-glow: 0 0 60px var(--accent-primary-glow);
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Transitions */
+  --transition-fast: 100ms ease-out;
+  --transition-base: 180ms ease-out;
+  --transition-slow: 280ms ease-out;
+  --transition-spring: 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Typography */
+  --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFormat, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  /* Z-index */
+  --z-dropdown: 100;
+  --z-modal: 200;
+  --z-tooltip: 300;
+  --z-toast: 400;
+
+  /* Theme transition */
+  --theme-transition: background-color var(--transition-slow), color var(--transition-slow), border-color var(--transition-slow), box-shadow var(--transition-slow);
+
+  /* Atmosphere defaults (dark) */
+  --orb-opacity: 0.35;
+  --grid-opacity: 0.015;
+  --scanline-opacity: 0.005;
+}
+
+/* ========================================
+   Light Mode
+   ======================================== */
+[data-theme="light"] {
+  /* Core Colors - Light */
+  --bg-primary: #f8f9fc;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f0f2f8;
+  --bg-card: #ffffff;
+  --bg-hover: #e8ebf3;
+  --bg-active: #dce1ec;
+
+  /* Borders */
+  --border-subtle: #e0e4ef;
+  --border-default: #c8cddc;
+  --border-strong: #a8b0c4;
+
+  /* Text */
+  --text-primary: #1a1d29;
+  --text-secondary: #5a5f7a;
+  --text-muted: #8a8fa8;
+  --text-inverse: #ffffff;
+
+  /* Accent - Emerald/Teal primary (same) */
+  --accent-primary: #00b87a;
+  --accent-primary-dim: rgba(0, 184, 122, 0.12);
+  --accent-primary-glow: rgba(0, 184, 122, 0.25);
+  --accent-secondary: #4c5af2;
+  --accent-secondary-dim: rgba(76, 90, 242, 0.12);
+  --accent-warning: #d4a000;
+  --accent-warning-dim: rgba(212, 160, 0, 0.12);
+  --accent-danger: #e04040;
+  --accent-danger-dim: rgba(224, 64, 64, 0.12);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.12);
+  --shadow-glow: 0 0 60px var(--accent-primary-glow);
+
+  /* Atmosphere adjustments */
+  --orb-opacity: 0.15;
+  --grid-opacity: 0.03;
+  --scanline-opacity: 0.003;
+}
+
+/* ========================================
+   Reset & Base
+   ======================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* ========================================
+   Background Atmosphere
+   ======================================== */
+.bg-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: var(--orb-opacity);
+  animation: float 25s ease-in-out infinite;
+}
+
+.orb-1 {
+  width: 550px;
+  height: 550px;
+  background: radial-gradient(circle at 30% 30%, var(--accent-primary), transparent 70%);
+  top: -200px;
+  right: -200px;
+  animation-delay: 0s;
+}
+
+.orb-2 {
+  width: 450px;
+  height: 450px;
+  background: radial-gradient(circle at 70% 70%, var(--accent-secondary), transparent 70%);
+  bottom: -150px;
+  left: -150px;
+  animation-delay: -8s;
+}
+
+.orb-3 {
+  width: 350px;
+  height: 350px;
+  background: radial-gradient(circle at 50% 50%, #8b5cf6, transparent 70%);
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  animation-delay: -16s;
+  opacity: calc(var(--orb-opacity) * 0.6);
+}
+
+@keyframes float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40px, -30px) scale(1.03); }
+  66% { transform: translate(-30px, 25px) scale(0.97); }
+}
+
+.grid-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,var(--grid-opacity)) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,var(--grid-opacity)) 1px, transparent 1px);
+  background-size: 80px 80px;
+  animation: gridMove 30s linear infinite;
+  transition: var(--theme-transition);
+}
+
+@keyframes gridMove {
+  0% { background-position: 0 0; }
+  100% { background-position: 80px 80px; }
+}
+
+/* Subtle scanline texture */
+.scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(255,255,255,var(--scanline-opacity)) 2px,
+    rgba(255,255,255,var(--scanline-opacity)) 4px
+  );
+  pointer-events: none;
+  transition: var(--theme-transition);
+}
+
+/* ========================================
+   App Layout
+   ======================================== */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ========================================
+   Header / Toolbar
+   ======================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-6);
+  background: rgba(15, 15, 21, 0.85);
+  border-bottom: 1px solid var(--border-subtle);
+  backdrop-filter: blur(20px);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  gap: var(--space-4);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--accent-primary);
+  font-weight: 600;
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+
+.brand .logo {
+  width: 36px;
+  height: 36px;
+}
+
+.brand-name {
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.icon-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.icon-btn:active {
+  transform: scale(0.96);
+}
+
+.icon-btn.primary {
+  background: var(--accent-primary);
+  border-color: transparent;
+  color: var(--text-inverse);
+}
+
+.icon-btn.primary:hover {
+  background: #00f5b0;
+  box-shadow: var(--shadow-glow);
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Stats bar */
+.stats-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-2) var(--space-4);
+  background: rgba(18, 18, 26, 0.6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  font-size: 0.8125rem;
+  font-family: var(--font-mono);
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.stat-item .stat-value {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+/* ========================================
+   Main Board Area
+   ======================================== */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--space-6);
+}
+
+.columns-wrapper {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  min-height: 0;
+  scrollbar-gutter: stable;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: var(--space-4);
+}
+
+.columns-wrapper::-webkit-scrollbar {
+  height: 6px;
+}
+.columns-wrapper::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: var(--radius-full);
+}
+
+/* ========================================
+   Column
+   ======================================== */
+.column {
+  flex: 0 0 300px;
+  max-width: 300px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 200px);
+  min-height: 550px;
+  transition: all var(--transition-base);
+  scroll-snap-align: start;
+  position: relative;
+}
+
+.column::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--column-color);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  opacity: 0.6;
+}
+
+.column:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-lg);
+}
+
+.column.drag-over {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 1px var(--accent-primary), var(--shadow-glow);
+  background: var(--accent-primary-dim);
+}
+
+.column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.column-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.column-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+  box-shadow: 0 0 12px currentColor;
+}
+
+.column-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.column-count {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  background: var(--bg-tertiary);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.column-actions {
+  display: flex;
+  gap: var(--space-1);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.column:hover .column-actions {
+  opacity: 1;
+}
+
+.column-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.column-action-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.column-action-btn.delete:hover {
+  background: var(--accent-danger-dim);
+  color: var(--accent-danger);
+}
+
+.column-tasks {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.column-tasks::-webkit-scrollbar {
+  width: 6px;
+}
+.column-tasks::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: var(--radius-full);
+}
+
+.column-footer {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.add-task-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.add-task-btn:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background: var(--accent-primary-dim);
+}
+
+.add-task-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* ========================================
+   Task Card
+   ======================================== */
+.task-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  cursor: grab;
+  transition: all var(--transition-fast);
+  position: relative;
+  animation: taskEnter 0.3s ease-out;
+}
+
+@keyframes taskEnter {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.task-card:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.task-card.dragging {
+  opacity: 0.5;
+  cursor: grabbing;
+  transform: rotate(2deg);
+  box-shadow: var(--shadow-xl);
+  z-index: 100;
+}
+
+.task-card.drag-over {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-dim);
+}
+
+.task-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.task-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.4;
+  word-break: break-word;
+  flex: 1;
+}
+
+.task-menu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.task-card:hover .task-menu-btn {
+  opacity: 1;
+}
+
+.task-menu-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.task-description {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: var(--space-3);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.task-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.task-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-family: var(--font-mono);
+}
+
+.task-priority.high {
+  background: var(--accent-danger-dim);
+  color: var(--accent-danger);
+}
+
+.task-priority.medium {
+  background: var(--accent-warning-dim);
+  color: var(--accent-warning);
+}
+
+.task-priority.low {
+  background: var(--accent-secondary-dim);
+  color: var(--accent-secondary);
+}
+
+.task-priority::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.task-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.task-tag {
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.6875rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Priority indicator bar on left */
+.task-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--priority-color);
+  opacity: 0.8;
+}
+
+/* ========================================
+   Empty State
+   ======================================== */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: var(--space-8);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty-state svg {
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--space-4);
+  opacity: 0.3;
+}
+
+.empty-state p {
+  font-size: 0.875rem;
+  max-width: 200px;
+}
+
+/* ========================================
+   Modal
+   ======================================== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  opacity: 0;
+  visibility: hidden;
+  transition: all var(--transition-base);
+}
+
+.modal-overlay.open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  padding: 0;
+  max-width: 520px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-xl);
+  transform: scale(0.95) translateY(10px);
+  transition: transform var(--transition-spring);
+}
+
+.modal-overlay.open .modal {
+  transform: scale(1) translateY(0);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.modal-header h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.modal-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.modal-body {
+  padding: var(--space-6);
+}
+
+.form-group {
+  margin-bottom: var(--space-5);
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.form-group input,
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  transition: all var(--transition-fast);
+}
+
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-primary-dim);
+  outline: none;
+}
+
+.form-group input::placeholder,
+.form-group textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.color-picker {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.color-option {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  position: relative;
+}
+
+.color-option:hover {
+  transform: scale(1.1);
+}
+
+.color-option.selected {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--accent-primary);
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  border: none;
+}
+
+.btn-primary {
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+}
+
+.btn-primary:hover {
+  background: #00f5b0;
+  box-shadow: var(--shadow-glow);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.btn-ghost:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+
+.btn-danger {
+  background: var(--accent-danger-dim);
+  color: var(--accent-danger);
+  border: 1px solid var(--accent-danger);
+}
+
+.btn-danger:hover {
+  background: var(--accent-danger);
+  color: var(--text-inverse);
+}
+
+/* ========================================
+   Drag Placeholder
+   ======================================== */
+.drag-placeholder {
+  height: 130px;
+  border: 2px dashed var(--accent-primary);
+  border-radius: var(--radius-md);
+  background: var(--accent-primary-dim);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ========================================
+   Context Menu
+   ======================================== */
+.context-menu {
+  position: fixed;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  box-shadow: var(--shadow-xl);
+  z-index: var(--z-dropdown);
+  min-width: 180px;
+  animation: menuEnter 0.1s ease-out;
+}
+
+@keyframes menuEnter {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  text-align: left;
+}
+
+.context-menu-item:hover {
+  background: var(--bg-hover);
+}
+
+.context-menu-item.danger {
+  color: var(--accent-danger);
+}
+
+.context-menu-item.danger:hover {
+  background: var(--accent-danger-dim);
+}
+
+.context-menu-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: var(--space-2) 0;
+}
+
+.context-menu-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* ========================================
+   Toast Notifications
+   ======================================== */
+.toast-container {
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  animation: toastEnter 0.3s ease-out;
+  pointer-events: auto;
+}
+
+@keyframes toastEnter {
+  from { opacity: 0; transform: translateX(100px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.toast.success { border-left: 3px solid var(--accent-primary); }
+.toast.error { border-left: 3px solid var(--accent-danger); }
+.toast.info { border-left: 3px solid var(--accent-secondary); }
+
+.toast-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.toast.success .toast-icon { color: var(--accent-primary); }
+.toast.error .toast-icon { color: var(--accent-danger); }
+.toast.info .toast-icon { color: var(--accent-secondary); }
+
+.toast-message {
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+/* ========================================
+   Loading State
+   ======================================== */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  transition: opacity var(--transition-slow), visibility var(--transition-slow);
+}
+
+.loading-overlay.hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--border-subtle);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ========================================
+   Reduced Motion
+   ======================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ========================================
+   Responsive
+   ======================================== */
+@media (max-width: 1200px) {
+  .column {
+    flex: 0 0 280px;
+    max-width: 280px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .column {
+    flex: 0 0 260px;
+    max-width: 260px;
+  }
+  
+  .stats-bar {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .header {
+    padding: var(--space-3) var(--space-4);
+  }
+  
+  .brand-name {
+    display: none;
+  }
+  
+  .main {
+    padding: var(--space-4);
+  }
+  
+  .columns-wrapper {
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+  
+  .column {
+    flex: 0 0 240px;
+    max-width: 240px;
+    height: calc(100vh - 160px);
+  }
+  
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .column {
+    flex: 0 0 220px;
+    max-width: 220px;
+  }
+  
+  .modal {
+    max-width: 100%;
+    border-radius: 0;
+    max-height: 100vh;
+  }
+  
+  .modal-overlay {
+    padding: 0;
+    align-items: flex-end;
+  }
+  
+  .modal-overlay.open .modal {
+    transform: translateY(0);
+  }
+}
+  </style>
+</head>
+<body>
+  <div class="bg-atmosphere" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grid-overlay"></div>
+    <div class="scanlines"></div>
+  </div>
+
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+  </div>
+
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="currentColor"/>
+          <path d="M8 12h16M8 16h12M8 20h8" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">Kanban</span>
+      </div>
+      
+      <div class="stats-bar" id="statsBar">
+        <div class="stat-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/></svg>
+          <span class="stat-value" id="statTotal">0</span>
+          <span>Tasks</span>
+        </div>
+        <div class="stat-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span class="stat-value" id="statColumns">0</span>
+          <span>Columns</span>
+        </div>
+        <div class="stat-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          <span class="stat-value" id="statDone">0</span>
+          <span>Done</span>
+        </div>
+      </div>
+      
+      <div class="header-actions">
+        <button class="icon-btn" id="exportBtn" aria-label="Export board" title="Export">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button class="icon-btn" id="importBtn" aria-label="Import board" title="Import">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </button>
+        <input type="file" id="importFile" accept=".json" style="display: none;">
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+          <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="icon-btn primary" id="addColumnBtn" aria-label="Add column">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="columns-wrapper" id="columnsWrapper" role="list" aria-label="Kanban columns">
+        <!-- Columns rendered by JS -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Add Column Modal -->
+  <div class="modal-overlay" id="columnModal" role="dialog" aria-modal="true" aria-labelledby="columnModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="columnModalTitle">Add Column</h3>
+        <button class="modal-close" id="closeColumnModal" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="columnForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="columnName">Column Name</label>
+            <input type="text" id="columnName" placeholder="e.g., In Progress" required maxlength="25" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Color</label>
+            <div class="color-picker" id="colorPicker"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelColumn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add/Edit Task Modal -->
+  <div class="modal-overlay" id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="taskModalTitle">Add Task</h3>
+        <button class="modal-close" id="closeTaskModal" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="taskForm">
+        <input type="hidden" id="taskColumnId">
+        <input type="hidden" id="taskId">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="taskTitle">Title</label>
+            <input type="text" id="taskTitle" placeholder="Task title" required maxlength="80" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="taskDescription">Description</label>
+            <textarea id="taskDescription" placeholder="Add details..." maxlength="1000" rows="4"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="taskPriority">Priority</label>
+              <select id="taskPriority">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="taskTags">Tags (comma separated)</label>
+              <input type="text" id="taskTags" placeholder="design, frontend" maxlength="120">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelTask">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="confirmTask">Add Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Move Task Modal -->
+  <div class="modal-overlay" id="moveModal" role="dialog" aria-modal="true" aria-labelledby="moveModalTitle">
+    <div class="modal" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3 id="moveModalTitle">Move Task</h3>
+        <button class="modal-close" id="closeMoveModal" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="moveForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="moveTarget">Move to column</label>
+            <select id="moveTarget" required></select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelMove">Cancel</button>
+          <button type="submit" class="btn btn-primary">Move</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div class="modal-overlay" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3 id="deleteModalTitle">Confirm Delete</h3>
+        <button class="modal-close" id="closeDeleteModal" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="deleteMessage" style="color: var(--text-secondary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="cancelDelete">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDelete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script>
+// ========================================
+// SQLite Database (sql.js WASM)
+// ========================================
+let db = null;
+let SQL = null;
+
+const DB_NAME = 'kanban.db';
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS columns (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    color TEXT NOT NULL,
+    "order" INTEGER NOT NULL
+  );
+  
+  CREATE TABLE IF NOT EXISTS tasks (
+    id TEXT PRIMARY KEY,
+    column_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    priority TEXT NOT NULL DEFAULT 'medium',
+    tags TEXT DEFAULT '[]',
+    "order" INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY (column_id) REFERENCES columns(id) ON DELETE CASCADE
+  );
+  
+  CREATE INDEX IF NOT EXISTS idx_tasks_column ON tasks(column_id);
+  CREATE INDEX IF NOT EXISTS idx_tasks_order ON tasks(column_id, "order");
+`;
+
+const defaultColumns = [
+  { id: 'backlog', title: 'Backlog', color: '#6366f1', order: 0 },
+  { id: 'todo', title: 'To Do', color: '#0ea5e9', order: 1 },
+  { id: 'progress', title: 'In Progress', color: '#f59e0b', order: 2 },
+  { id: 'review', title: 'Review', color: '#8b5cf6', order: 3 },
+  { id: 'done', title: 'Done', color: '#10b981', order: 4 },
+];
+
+const defaultTasks = {
+  backlog: [
+    { id: 't1', title: 'Design system audit', description: 'Review all components for consistency', priority: 'high', tags: ['design', 'audit'], order: 0 },
+    { id: 't2', title: 'Research competitor features', description: 'Analyze top 5 competitors', priority: 'medium', tags: ['research'], order: 1 },
+    { id: 't3', title: 'Update documentation', description: 'API docs need version 2 updates', priority: 'low', tags: ['docs'], order: 2 },
+  ],
+  todo: [
+    { id: 't4', title: 'Build authentication flow', description: 'Login, register, password reset', priority: 'high', tags: ['auth', 'backend'], order: 0 },
+    { id: 't5', title: 'Create dashboard layout', description: 'Responsive grid with sidebar', priority: 'high', tags: ['frontend', 'ui'], order: 1 },
+  ],
+  progress: [
+    { id: 't6', title: 'Implement drag & drop', description: 'Native HTML5 API for tasks', priority: 'high', tags: ['frontend', 'kanban'], order: 0 },
+    { id: 't7', title: 'Add keyboard navigation', description: 'Full accessibility support', priority: 'medium', tags: ['a11y'], order: 1 },
+  ],
+  review: [
+    { id: 't8', title: 'Code review: PR #234', description: 'New notification system', priority: 'high', tags: ['review'], order: 0 },
+  ],
+  done: [
+    { id: 't9', title: 'Setup CI/CD pipeline', description: 'GitHub Actions with tests', priority: 'high', tags: ['devops', 'ci'], order: 0 },
+    { id: 't10', title: 'Design landing page', description: 'Dark mode, modern aesthetic', priority: 'medium', tags: ['design', 'landing'], order: 1 },
+  ],
+};
+
+const columnColors = [
+  '#6366f1', '#0ea5e9', '#f59e0b', '#8b5cf6', '#10b981',
+  '#ec4899', '#ef4444', '#f97316', '#84cc16', '#06b6d4',
+  '#a855f7', '#eab308', '#22c55e', '#14b8a6', '#f43f5e',
+];
+
+// ========================================
+// State
+// ========================================
+const state = {
+  columns: [],
+  tasks: {},
+  draggedTask: null,
+  draggedColumn: null,
+  contextMenuTarget: null,
+  deleteTarget: null,
+  moveTaskData: null,
+};
+
+// ========================================
+// DOM Elements
+// ========================================
+const els = {
+  columnsWrapper: document.getElementById('columnsWrapper'),
+  addColumnBtn: document.getElementById('addColumnBtn'),
+  exportBtn: document.getElementById('exportBtn'),
+  importBtn: document.getElementById('importBtn'),
+  importFile: document.getElementById('importFile'),
+  columnModal: document.getElementById('columnModal'),
+  taskModal: document.getElementById('taskModal'),
+  moveModal: document.getElementById('moveModal'),
+  deleteModal: document.getElementById('deleteModal'),
+  columnForm: document.getElementById('columnForm'),
+  taskForm: document.getElementById('taskForm'),
+  moveForm: document.getElementById('moveForm'),
+  columnName: document.getElementById('columnName'),
+  colorPicker: document.getElementById('colorPicker'),
+  cancelColumn: document.getElementById('cancelColumn'),
+  closeColumnModal: document.getElementById('closeColumnModal'),
+  taskModalTitle: document.getElementById('taskModalTitle'),
+  taskColumnId: document.getElementById('taskColumnId'),
+  taskId: document.getElementById('taskId'),
+  taskTitle: document.getElementById('taskTitle'),
+  taskDescription: document.getElementById('taskDescription'),
+  taskPriority: document.getElementById('taskPriority'),
+  taskTags: document.getElementById('taskTags'),
+  cancelTask: document.getElementById('cancelTask'),
+  confirmTask: document.getElementById('confirmTask'),
+  closeTaskModal: document.getElementById('closeTaskModal'),
+  moveTarget: document.getElementById('moveTarget'),
+  cancelMove: document.getElementById('cancelMove'),
+  closeMoveModal: document.getElementById('closeMoveModal'),
+  deleteMessage: document.getElementById('deleteMessage'),
+  cancelDelete: document.getElementById('cancelDelete'),
+  confirmDelete: document.getElementById('confirmDelete'),
+  closeDeleteModal: document.getElementById('closeDeleteModal'),
+  statTotal: document.getElementById('statTotal'),
+  statColumns: document.getElementById('statColumns'),
+  statDone: document.getElementById('statDone'),
+  loadingOverlay: document.getElementById('loadingOverlay'),
+  toastContainer: document.getElementById('toastContainer'),
+};
+
+// ========================================
+// Utility Functions
+// ========================================
+const generateId = () => `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+const escapeHtml = (str) => {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+};
+
+const showToast = (message, type = 'info') => {
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const icons = {
+    success: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    error: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+    info: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+  };
+  toast.innerHTML = `${icons[type]}<span class="toast-message">${escapeHtml(message)}</span>`;
+  els.toastContainer.appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = 'toastEnter 0.3s ease-out reverse';
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+};
+
+// ========================================
+// Database Operations
+// ========================================
+async function initDB() {
+  SQL = await initSqlJs({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/sql.js@1.8.0/dist/${file}`
+  });
+  
+  // Try to load existing database from localStorage
+  const savedDb = localStorage.getItem(DB_NAME);
+  if (savedDb) {
+    try {
+      const uint8Array = new Uint8Array(JSON.parse(savedDb));
+      db = new SQL.Database(uint8Array);
+    } catch (e) {
+      console.warn('Failed to load saved database, creating new:', e);
+      db = new SQL.Database();
+    }
+  } else {
+    db = new SQL.Database();
+  }
+  
+  // Run schema
+  db.exec(SCHEMA);
+  
+  // Check if empty, seed if needed
+  const cols = db.exec("SELECT COUNT(*) as count FROM columns");
+  if (cols[0]?.values[0][0] === 0) {
+    seedDefaults();
+  }
+  
+  // Load data into state
+  loadFromDB();
+  saveToLocalStorage();
+}
+
+function seedDefaults() {
+  const stmtCols = db.prepare('INSERT INTO columns (id, title, color, "order") VALUES (?, ?, ?, ?)');
+  const stmtTasks = db.prepare('INSERT INTO tasks (id, column_id, title, description, priority, tags, "order", created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  
+  defaultColumns.forEach(col => {
+    stmtCols.run([col.id, col.title, col.color, col.order]);
+  });
+  
+  const now = Date.now();
+  Object.entries(defaultTasks).forEach(([colId, tasks]) => {
+    tasks.forEach(task => {
+      stmtTasks.run([
+        task.id, colId, task.title, task.description || '',
+        task.priority, JSON.stringify(task.tags), task.order, now, now
+      ]);
+    });
+  });
+  
+  stmtCols.free();
+  stmtTasks.free();
+}
+
+function loadFromDB() {
+  // Load columns
+  const colsResult = db.exec('SELECT id, title, color, "order" FROM columns ORDER BY "order"');
+  state.columns = [];
+  if (colsResult[0]) {
+    colsResult[0].values.forEach(row => {
+      state.columns.push({
+        id: row[0],
+        title: row[1],
+        color: row[2],
+        order: row[3]
+      });
+    });
+  }
+  
+  // Load tasks
+  state.tasks = {};
+  state.columns.forEach(col => state.tasks[col.id] = []);
+  
+  const tasksResult = db.exec('SELECT id, column_id, title, description, priority, tags, "order", created_at, updated_at FROM tasks ORDER BY "order"');
+  if (tasksResult[0]) {
+    tasksResult[0].values.forEach(row => {
+      const colId = row[1];
+      if (!state.tasks[colId]) state.tasks[colId] = [];
+      state.tasks[colId].push({
+        id: row[0],
+        column_id: colId,
+        title: row[2],
+        description: row[3] || '',
+        priority: row[4],
+        tags: JSON.parse(row[5] || '[]'),
+        order: row[6],
+        created_at: row[7],
+        updated_at: row[8]
+      });
+    });
+  }
+}
+
+function saveToLocalStorage() {
+  try {
+    const data = db.export();
+    localStorage.setItem(DB_NAME, JSON.stringify(Array.from(data)));
+  } catch (e) {
+    console.error('Failed to save database:', e);
+  }
+}
+
+function persistDB() {
+  saveToLocalStorage();
+}
+
+// Column DB operations
+function dbAddColumn(column) {
+  const stmt = db.prepare('INSERT INTO columns (id, title, color, "order") VALUES (?, ?, ?, ?)');
+  stmt.run([column.id, column.title, column.color, column.order]);
+  stmt.free();
+  persistDB();
+}
+
+function dbUpdateColumn(id, updates) {
+  const sets = [];
+  const values = [];
+  if (updates.title !== undefined) { sets.push('title = ?'); values.push(updates.title); }
+  if (updates.color !== undefined) { sets.push('color = ?'); values.push(updates.color); }
+  if (updates.order !== undefined) { sets.push('"order" = ?'); values.push(updates.order); }
+  if (sets.length === 0) return;
+  values.push(id);
+  const stmt = db.prepare(`UPDATE columns SET ${sets.join(', ')} WHERE id = ?`);
+  stmt.run(values);
+  stmt.free();
+  persistDB();
+}
+
+function dbDeleteColumn(id) {
+  const stmt = db.prepare('DELETE FROM columns WHERE id = ?');
+  stmt.run([id]);
+  stmt.free();
+  persistDB();
+}
+
+function dbReorderColumns(columns) {
+  const stmt = db.prepare('UPDATE columns SET "order" = ? WHERE id = ?');
+  columns.forEach((col, i) => {
+    stmt.run([i, col.id]);
+  });
+  stmt.free();
+  persistDB();
+}
+
+// Task DB operations
+function dbAddTask(task) {
+  const stmt = db.prepare('INSERT INTO tasks (id, column_id, title, description, priority, tags, "order", created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  stmt.run([task.id, task.column_id, task.title, task.description, task.priority, JSON.stringify(task.tags), task.order, task.created_at, task.updated_at]);
+  stmt.free();
+  persistDB();
+}
+
+function dbUpdateTask(id, updates) {
+  const sets = [];
+  const values = [];
+  const fields = ['title', 'description', 'priority', 'tags', 'column_id', 'order'];
+  fields.forEach(field => {
+    if (updates[field] !== undefined) {
+      sets.push(`${field} = ?`);
+      values.push(field === 'tags' ? JSON.stringify(updates[field]) : updates[field]);
+    }
+  });
+  if (sets.length === 0) return;
+  sets.push('updated_at = ?');
+  values.push(Date.now());
+  values.push(id);
+  const stmt = db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`);
+  stmt.run(values);
+  stmt.free();
+  persistDB();
+}
+
+function dbDeleteTask(id) {
+  const stmt = db.prepare('DELETE FROM tasks WHERE id = ?');
+  stmt.run([id]);
+  stmt.free();
+  persistDB();
+}
+
+function dbReorderTasks(columnId, tasks) {
+  const stmt = db.prepare('UPDATE tasks SET "order" = ?, updated_at = ? WHERE id = ?');
+  const now = Date.now();
+  tasks.forEach((task, i) => {
+    stmt.run([i, now, task.id]);
+  });
+  stmt.free();
+  persistDB();
+}
+
+function dbMoveTask(taskId, fromColumnId, fromIndex, toColumnId, toIndex) {
+  // Remove from source
+  const fromTasks = state.tasks[fromColumnId] || [];
+  const [task] = fromTasks.splice(fromIndex, 1);
+  
+  // Adjust index if same column
+  if (fromColumnId === toColumnId && fromIndex < toIndex) {
+    toIndex--;
+  }
+  
+  // Insert into target
+  const toTasks = state.tasks[toColumnId] || [];
+  task.column_id = toColumnId;
+  task.order = toIndex;
+  task.updated_at = Date.now();
+  toTasks.splice(toIndex, 0, task);
+  
+  // Reorder both columns
+  fromTasks.forEach((t, i) => { t.order = i; });
+  toTasks.forEach((t, i) => { t.order = i; });
+  
+  // Persist both columns
+  dbReorderTasks(fromColumnId, fromTasks);
+  dbReorderTasks(toColumnId, toTasks);
+  
+  // Update moved task column_id
+  const stmt = db.prepare('UPDATE tasks SET column_id = ?, "order" = ?, updated_at = ? WHERE id = ?');
+  stmt.run([toColumnId, toIndex, task.updated_at, taskId]);
+  stmt.free();
+  persistDB();
+}
+
+// ========================================
+// Rendering
+// ========================================
+const renderBoard = () => {
+  els.columnsWrapper.innerHTML = '';
+  state.columns.forEach((column, index) => {
+    els.columnsWrapper.appendChild(createColumnElement(column, index));
+  });
+  updateStats();
+};
+
+const createColumnElement = (column, index) => {
+  const colEl = document.createElement('div');
+  colEl.className = 'column';
+  colEl.dataset.columnId = column.id;
+  colEl.style.setProperty('--column-color', column.color);
+
+  const tasks = state.tasks[column.id] || [];
+
+  colEl.innerHTML = `
+    <div class="column-header">
+      <div class="column-title-row">
+        <span class="column-color-dot" style="background: ${column.color}"></span>
+        <span class="column-title">${escapeHtml(column.title)}</span>
+        <span class="column-count">${tasks.length}</span>
+      </div>
+      <div class="column-actions">
+        <button class="column-action-btn add-task-col" aria-label="Add task to ${escapeHtml(column.title)}" title="Add task">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button class="column-action-btn edit-col" aria-label="Edit column ${escapeHtml(column.title)}" title="Edit column">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button class="column-action-btn delete delete-col" aria-label="Delete column ${escapeHtml(column.title)}" title="Delete column">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="column-tasks" data-column-id="${column.id}" role="list" aria-label="${escapeHtml(column.title)} tasks">
+      ${tasks.map((task, taskIndex) => createTaskElement(task, column.id, taskIndex)).join('') || ''}
+      ${tasks.length === 0 ? '<div class="empty-state" style="padding: var(--space-6);"><p>No tasks yet. Click + to add.</p></div>' : ''}
+    </div>
+    <div class="column-footer">
+      <button class="add-task-btn" data-column-id="${column.id}" aria-label="Add task to ${escapeHtml(column.title)}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Task
+      </button>
+    </div>
+  `;
+
+  // Drag events for column (for task dropping)
+  colEl.addEventListener('dragover', handleColumnDragOver);
+  colEl.addEventListener('dragleave', handleColumnDragLeave);
+  colEl.addEventListener('drop', handleColumnDrop);
+
+  // Add task buttons
+  colEl.querySelectorAll('.add-task-btn, .add-task-col').forEach(btn => {
+    btn.addEventListener('click', () => openTaskModal(column.id));
+  });
+
+  // Edit column
+  colEl.querySelector('.edit-col').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openColumnModal(column);
+  });
+
+  // Delete column
+  colEl.querySelector('.delete-col').addEventListener('click', (e) => {
+    e.stopPropagation();
+    confirmDeleteColumn(column.id);
+  });
+
+  // Task events
+  colEl.querySelectorAll('.task-card').forEach(taskEl => {
+    setupTaskDragEvents(taskEl);
+    setupTaskClickEvents(taskEl);
+  });
+
+  return colEl;
+};
+
+const createTaskElement = (task, columnId, index) => {
+  const priorityClass = task.priority || 'medium';
+  const priorityColors = { high: 'var(--accent-danger)', medium: 'var(--accent-warning)', low: 'var(--accent-secondary)' };
+  const priorityColor = priorityColors[priorityClass] || 'var(--accent-secondary)';
+  const tagsHtml = (task.tags || []).map(tag => `<span class="task-tag">${escapeHtml(tag)}</span>`).join('');
+
+  return `
+    <article class="task-card" draggable="true" data-task-id="${task.id}" data-column-id="${columnId}" data-index="${index}" role="listitem" tabindex="0" style="--priority-color: ${priorityColor};">
+      <div class="task-header">
+        <h4 class="task-title">${escapeHtml(task.title)}</h4>
+        <button class="task-menu-btn" aria-label="Task options" title="Options">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        </button>
+      </div>
+      ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ''}
+      <div class="task-meta">
+        <span class="task-priority ${priorityClass}">${priorityClass}</span>
+        <div class="task-tags">${tagsHtml}</div>
+      </div>
+    </article>
+  `;
+};
+
+const updateStats = () => {
+  const totalTasks = Object.values(state.tasks).flat().length;
+  const completedTasks = (state.tasks.done || []).length;
+  const columnCount = state.columns.length;
+
+  els.statTotal.textContent = totalTasks;
+  els.statColumns.textContent = columnCount;
+  els.statDone.textContent = completedTasks;
+};
+
+// ========================================
+// Column Modal
+// ========================================
+const openColumnModal = (column = null) => {
+  const isEdit = !!column;
+  document.getElementById('columnModalTitle').textContent = isEdit ? 'Edit Column' : 'Add Column';
+  els.columnName.value = column?.title || '';
+  els.columnForm.dataset.editId = column?.id || '';
+
+  // Render color picker
+  els.colorPicker.innerHTML = '';
+  columnColors.forEach(color => {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = `color-option ${column?.color === color ? 'selected' : ''}`;
+    option.style.background = color;
+    option.dataset.color = color;
+    option.addEventListener('click', () => {
+      els.colorPicker.querySelectorAll('.color-option').forEach(o => o.classList.remove('selected'));
+      option.classList.add('selected');
+    });
+    els.colorPicker.appendChild(option);
+  });
+
+  els.columnModal.classList.add('open');
+  els.columnName.focus();
+};
+
+const closeColumnModal = () => {
+  els.columnModal.classList.remove('open');
+  els.columnName.value = '';
+  delete els.columnForm.dataset.editId;
+  els.colorPicker.querySelectorAll('.color-option').forEach(o => o.classList.remove('selected'));
+};
+
+const handleColumnSubmit = (e) => {
+  e.preventDefault();
+  const title = els.columnName.value.trim();
+  const selectedColor = els.colorPicker.querySelector('.color-option.selected')?.dataset.color || columnColors[0];
+  const editId = els.columnForm.dataset.editId;
+
+  if (!title) return;
+
+  if (editId) {
+    // Edit existing
+    const column = state.columns.find(c => c.id === editId);
+    if (column) {
+      column.title = title;
+      column.color = selectedColor;
+      dbUpdateColumn(editId, { title, color: selectedColor });
+      showToast('Column updated', 'success');
+    }
+  } else {
+    // Add new
+    const newColumn = {
+      id: generateId(),
+      title,
+      color: selectedColor,
+      order: state.columns.length,
+    };
+    state.columns.push(newColumn);
+    state.tasks[newColumn.id] = [];
+    dbAddColumn(newColumn);
+    showToast('Column created', 'success');
+  }
+
+  renderBoard();
+  closeColumnModal();
+};
+
+// ========================================
+// Task Modal
+// ========================================
+const openTaskModal = (columnId, task = null) => {
+  const isEdit = !!task;
+  els.taskModalTitle.textContent = isEdit ? 'Edit Task' : 'Add Task';
+  els.taskColumnId.value = columnId;
+  els.taskId.value = task?.id || '';
+  els.taskTitle.value = task?.title || '';
+  els.taskDescription.value = task?.description || '';
+  els.taskPriority.value = task?.priority || 'medium';
+  els.taskTags.value = (task?.tags || []).join(', ');
+
+  els.taskModal.classList.add('open');
+  els.taskTitle.focus();
+};
+
+const closeTaskModal = () => {
+  els.taskModal.classList.remove('open');
+  els.taskTitle.value = '';
+  els.taskDescription.value = '';
+  els.taskPriority.value = 'medium';
+  els.taskTags.value = '';
+  els.taskId.value = '';
+};
+
+const handleTaskSubmit = (e) => {
+  e.preventDefault();
+  const columnId = els.taskColumnId.value;
+  const taskId = els.taskId.value;
+  const title = els.taskTitle.value.trim();
+  const description = els.taskDescription.value.trim();
+  const priority = els.taskPriority.value;
+  const tags = els.taskTags.value.split(',').map(t => t.trim()).filter(Boolean);
+
+  if (!title) return;
+
+  const columnTasks = state.tasks[columnId] || [];
+
+  if (taskId) {
+    // Edit existing
+    const taskIndex = columnTasks.findIndex(t => t.id === taskId);
+    if (taskIndex !== -1) {
+      const updated = { ...columnTasks[taskIndex], title, description, priority, tags };
+      columnTasks[taskIndex] = updated;
+      dbUpdateTask(taskId, { title, description, priority, tags });
+      showToast('Task updated', 'success');
+    }
+  } else {
+    // Add new
+    const now = Date.now();
+    const newTask = {
+      id: generateId(),
+      column_id: columnId,
+      title,
+      description,
+      priority,
+      tags,
+      order: columnTasks.length,
+      created_at: now,
+      updated_at: now,
+    };
+    columnTasks.push(newTask);
+    dbAddTask(newTask);
+    showToast('Task created', 'success');
+  }
+
+  saveToLocalStorage();
+  renderBoard();
+  closeTaskModal();
+};
+
+// ========================================
+// Drag & Drop - Tasks
+// ========================================
+const setupTaskDragEvents = (taskEl) => {
+  taskEl.addEventListener('dragstart', handleTaskDragStart);
+  taskEl.addEventListener('dragend', handleTaskDragEnd);
+  taskEl.addEventListener('dragover', handleTaskDragOver);
+  taskEl.addEventListener('dragleave', handleTaskDragLeave);
+  taskEl.addEventListener('drop', handleTaskDrop);
+};
+
+const handleTaskDragStart = (e) => {
+  const taskEl = e.target.closest('.task-card');
+  if (!taskEl) return;
+
+  state.draggedTask = {
+    id: taskEl.dataset.taskId,
+    columnId: taskEl.dataset.columnId,
+    index: parseInt(taskEl.dataset.index, 10),
+  };
+
+  taskEl.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', taskEl.dataset.taskId);
+
+  document.querySelectorAll('.task-card:not(.dragging)').forEach(el => {
+    el.style.opacity = '0.4';
+  });
+};
+
+const handleTaskDragEnd = (e) => {
+  const taskEl = e.target.closest('.task-card');
+  if (taskEl) taskEl.classList.remove('dragging');
+
+  document.querySelectorAll('.task-card').forEach(el => {
+    el.style.opacity = '';
+    el.classList.remove('drag-over');
+  });
+
+  document.querySelectorAll('.column').forEach(el => {
+    el.classList.remove('drag-over');
+  });
+
+  document.querySelectorAll('.drag-placeholder').forEach(el => el.remove());
+
+  state.draggedTask = null;
+};
+
+const handleTaskDragOver = (e) => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+
+  const taskEl = e.target.closest('.task-card');
+  if (taskEl && taskEl !== document.querySelector('.dragging')) {
+    taskEl.classList.add('drag-over');
+
+    const rect = taskEl.getBoundingClientRect();
+    const midY = rect.top + rect.height / 2;
+
+    document.querySelectorAll('.drag-placeholder').forEach(el => el.remove());
+
+    const placeholder = document.createElement('div');
+    placeholder.className = 'drag-placeholder';
+    if (e.clientY < midY) {
+      taskEl.parentNode.insertBefore(placeholder, taskEl);
+    } else {
+      taskEl.parentNode.insertBefore(placeholder, taskEl.nextSibling);
+    }
+  }
+};
+
+const handleTaskDragLeave = (e) => {
+  const taskEl = e.target.closest('.task-card');
+  if (taskEl && !taskEl.contains(e.relatedTarget)) {
+    taskEl.classList.remove('drag-over');
+  }
+};
+
+const handleTaskDrop = (e) => {
+  e.preventDefault();
+
+  const targetTaskEl = e.target.closest('.task-card');
+  const targetColumnEl = e.target.closest('.column');
+
+  if (!state.draggedTask) return;
+
+  let targetColumnId = state.draggedTask.columnId;
+  let targetIndex = -1;
+
+  if (targetTaskEl) {
+    targetColumnId = targetTaskEl.dataset.columnId;
+    targetIndex = parseInt(targetTaskEl.dataset.index, 10);
+    const rect = targetTaskEl.getBoundingClientRect();
+    if (e.clientY > rect.top + rect.height / 2) targetIndex++;
+  } else if (targetColumnEl) {
+    targetColumnId = targetColumnEl.dataset.columnId;
+    targetIndex = (state.tasks[targetColumnId] || []).length;
+  }
+
+  moveTask(state.draggedTask.columnId, state.draggedTask.index, targetColumnId, targetIndex);
+
+  document.querySelectorAll('.drag-placeholder').forEach(el => el.remove());
+  document.querySelectorAll('.task-card').forEach(el => el.classList.remove('drag-over'));
+};
+
+const moveTask = (fromColumnId, fromIndex, toColumnId, toIndex) => {
+  dbMoveTask(
+    state.tasks[fromColumnId][fromIndex].id,
+    fromColumnId, fromIndex,
+    toColumnId, toIndex
+  );
+  renderBoard();
+};
+
+// ========================================
+// Drag & Drop - Columns
+// ========================================
+let draggedColumnEl = null;
+
+const setupColumnDragEvents = () => {
+  document.querySelectorAll('.column').forEach(colEl => {
+    colEl.draggable = true;
+    colEl.addEventListener('dragstart', handleColumnDragStart);
+    colEl.addEventListener('dragend', handleColumnDragEnd);
+    colEl.addEventListener('dragover', handleColumnDragOver);
+    colEl.addEventListener('dragleave', handleColumnDragLeave);
+    colEl.addEventListener('drop', handleColumnReorderDrop);
+  });
+};
+
+const handleColumnDragStart = (e) => {
+  draggedColumnEl = e.target.closest('.column');
+  if (!draggedColumnEl) return;
+
+  state.draggedColumn = draggedColumnEl.dataset.columnId;
+  draggedColumnEl.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+};
+
+const handleColumnDragEnd = (e) => {
+  if (draggedColumnEl) {
+    draggedColumnEl.classList.remove('dragging');
+    draggedColumnEl = null;
+  }
+  document.querySelectorAll('.column').forEach(el => el.classList.remove('drag-over'));
+  state.draggedColumn = null;
+};
+
+const handleColumnDragOver = (e) => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+
+  const colEl = e.target.closest('.column');
+  if (colEl && colEl !== draggedColumnEl) {
+    colEl.classList.add('drag-over');
+  }
+};
+
+const handleColumnDragLeave = (e) => {
+  const colEl = e.target.closest('.column');
+  if (colEl && !colEl.contains(e.relatedTarget)) {
+    colEl.classList.remove('drag-over');
+  }
+};
+
+const handleColumnReorderDrop = (e) => {
+  e.preventDefault();
+
+  const targetColEl = e.target.closest('.column');
+  if (!draggedColumnEl || !targetColEl || draggedColumnEl === targetColEl) return;
+
+  const fromIndex = state.columns.findIndex(c => c.id === state.draggedColumn);
+  const toIndex = state.columns.findIndex(c => c.id === targetColEl.dataset.columnId);
+
+  if (fromIndex === -1 || toIndex === -1) return;
+
+  const [column] = state.columns.splice(fromIndex, 1);
+  state.columns.splice(toIndex, 0, column);
+
+  state.columns.forEach((c, i) => c.order = i);
+  dbReorderColumns(state.columns);
+
+  renderBoard();
+};
+
+// Column drop zone for tasks (when dropping on column header/footer)
+const handleColumnDrop = (e) => {
+  e.preventDefault();
+
+  if (!state.draggedTask) return;
+
+  const colEl = e.target.closest('.column');
+  if (!colEl) return;
+
+  const targetColumnId = colEl.dataset.columnId;
+  const targetTasks = state.tasks[targetColumnId] || [];
+  const targetIndex = targetTasks.length;
+
+  moveTask(state.draggedTask.columnId, state.draggedTask.index, targetColumnId, targetIndex);
+
+  colEl.classList.remove('drag-over');
+  document.querySelectorAll('.drag-placeholder').forEach(el => el.remove());
+};
+
+// ========================================
+// Column CRUD
+// ========================================
+const confirmDeleteColumn = (columnId) => {
+  const column = state.columns.find(c => c.id === columnId);
+  if (!column) return;
+  
+  const taskCount = (state.tasks[columnId] || []).length;
+  els.deleteMessage.textContent = taskCount > 0 
+    ? `Delete "${column.title}" column and ${taskCount} task${taskCount !== 1 ? 's' : ''}?`
+    : `Delete "${column.title}" column?`;
+  
+  state.deleteTarget = { type: 'column', id: columnId };
+  els.deleteModal.classList.add('open');
+};
+
+const deleteColumn = (columnId) => {
+  state.columns = state.columns.filter(c => c.id !== columnId);
+  delete state.tasks[columnId];
+  state.columns.forEach((c, i) => c.order = i);
+  dbDeleteColumn(columnId);
+  dbReorderColumns(state.columns);
+  showToast('Column deleted', 'success');
+  renderBoard();
+};
+
+// ========================================
+// Task Context Menu
+// ========================================
+const setupTaskClickEvents = (taskEl) => {
+  const menuBtn = taskEl.querySelector('.task-menu-btn');
+  if (!menuBtn) return;
+
+  menuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showContextMenu(e, taskEl);
+  });
+
+  // Double-click to edit
+  taskEl.addEventListener('dblclick', () => {
+    const taskId = taskEl.dataset.taskId;
+    const columnId = taskEl.dataset.columnId;
+    const task = (state.tasks[columnId] || []).find(t => t.id === taskId);
+    if (task) openTaskModal(columnId, task);
+  });
+
+  // Keyboard support
+  taskEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const taskId = taskEl.dataset.taskId;
+      const columnId = taskEl.dataset.columnId;
+      const task = (state.tasks[columnId] || []).find(t => t.id === taskId);
+      if (task) openTaskModal(columnId, task);
+    } else if (e.key === 'Delete') {
+      confirmDeleteTask(taskEl.dataset.columnId, taskEl.dataset.taskId);
+    }
+  });
+};
+
+let contextMenu = null;
+
+const showContextMenu = (e, taskEl) => {
+  hideContextMenu();
+
+  const taskId = taskEl.dataset.taskId;
+  const columnId = taskEl.dataset.columnId;
+
+  contextMenu = document.createElement('div');
+  contextMenu.className = 'context-menu';
+  contextMenu.innerHTML = `
+    <button class="context-menu-item edit-task">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      Edit
+    </button>
+    <div class="context-menu-divider"></div>
+    <button class="context-menu-item duplicate-task">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      Duplicate
+    </button>
+    <button class="context-menu-item move-task">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+      Move to...
+    </button>
+    <div class="context-menu-divider"></div>
+    <button class="context-menu-item danger delete-task">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      Delete
+    </button>
+  `;
+
+  document.body.appendChild(contextMenu);
+
+  const rect = taskEl.getBoundingClientRect();
+  contextMenu.style.left = `${e.clientX}px`;
+  contextMenu.style.top = `${e.clientY}px`;
+
+  requestAnimationFrame(() => {
+    const menuRect = contextMenu.getBoundingClientRect();
+    if (menuRect.right > window.innerWidth) {
+      contextMenu.style.left = `${window.innerWidth - menuRect.width - 8}px`;
+    }
+    if (menuRect.bottom > window.innerHeight) {
+      contextMenu.style.top = `${window.innerHeight - menuRect.height - 8}px`;
+    }
+  });
+
+  contextMenu.querySelector('.edit-task').addEventListener('click', () => {
+    const task = (state.tasks[columnId] || []).find(t => t.id === taskId);
+    if (task) openTaskModal(columnId, task);
+    hideContextMenu();
+  });
+
+  contextMenu.querySelector('.duplicate-task').addEventListener('click', () => {
+    const task = (state.tasks[columnId] || []).find(t => t.id === taskId);
+    if (task) {
+      const newTask = { 
+        ...task, 
+        id: generateId(), 
+        title: `${task.title} (copy)`, 
+        order: task.order + 1,
+        created_at: Date.now(),
+        updated_at: Date.now()
+      };
+      state.tasks[columnId].splice(task.order + 1, 0, newTask);
+      state.tasks[columnId].forEach((t, i) => t.order = i);
+      dbAddTask(newTask);
+      dbReorderTasks(columnId, state.tasks[columnId]);
+      renderBoard();
+      showToast('Task duplicated', 'success');
+    }
+    hideContextMenu();
+  });
+
+  contextMenu.querySelector('.move-task').addEventListener('click', () => {
+    // Populate move target select
+    const columnsHtml = state.columns
+      .filter(c => c.id !== columnId)
+      .map(c => `<option value="${c.id}">${escapeHtml(c.title)}</option>`).join('');
+    els.moveTarget.innerHTML = columnsHtml;
+    state.moveTaskData = { taskId, columnId };
+    els.moveModal.classList.add('open');
+    hideContextMenu();
+  });
+
+  contextMenu.querySelector('.delete-task').addEventListener('click', () => {
+    confirmDeleteTask(columnId, taskId);
+    hideContextMenu();
+  });
+
+  setTimeout(() => {
+    document.addEventListener('click', hideContextMenu, { once: true });
+  }, 0);
+};
+
+const hideContextMenu = () => {
+  if (contextMenu) {
+    contextMenu.remove();
+    contextMenu = null;
+  }
+};
+
+const confirmDeleteTask = (columnId, taskId) => {
+  const task = (state.tasks[columnId] || []).find(t => t.id === taskId);
+  if (!task) return;
+  
+  els.deleteMessage.textContent = `Delete task "${task.title}"?`;
+  state.deleteTarget = { type: 'task', columnId, taskId };
+  els.deleteModal.classList.add('open');
+};
+
+const deleteTask = (columnId, taskId) => {
+  const tasks = state.tasks[columnId] || [];
+  const index = tasks.findIndex(t => t.id === taskId);
+  if (index !== -1) {
+    tasks.splice(index, 1);
+    tasks.forEach((t, i) => t.order = i);
+    dbDeleteTask(taskId);
+    dbReorderTasks(columnId, tasks);
+    showToast('Task deleted', 'success');
+    renderBoard();
+  }
+};
+
+// ========================================
+// Export / Import
+// ========================================
+const exportBoard = () => {
+  const data = {
+    columns: state.columns,
+    tasks: state.tasks,
+    exportedAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `kanban-backup-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Board exported', 'success');
+};
+
+const importBoard = (file) => {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.columns || !data.tasks) throw new Error('Invalid format');
+      
+      // Clear database
+      db.exec('DELETE FROM tasks');
+      db.exec('DELETE FROM columns');
+      
+      // Import columns
+      const stmtCols = db.prepare('INSERT INTO columns (id, title, color, "order") VALUES (?, ?, ?, ?)');
+      data.columns.forEach(col => {
+        stmtCols.run([col.id, col.title, col.color, col.order]);
+      });
+      stmtCols.free();
+      
+      // Import tasks
+      const stmtTasks = db.prepare('INSERT INTO tasks (id, column_id, title, description, priority, tags, "order", created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      Object.entries(data.tasks).forEach(([colId, tasks]) => {
+        tasks.forEach(task => {
+          stmtTasks.run([
+            task.id, colId, task.title, task.description || '',
+            task.priority, JSON.stringify(task.tags || []), task.order,
+            task.created_at || Date.now(), task.updated_at || Date.now()
+          ]);
+        });
+      });
+      stmtTasks.free();
+      
+      persistDB();
+      loadFromDB();
+      renderBoard();
+      showToast('Board imported successfully', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Import failed: ' + err.message, 'error');
+    }
+  };
+  reader.readAsText(file);
+};
+
+// ========================================
+// Event Listeners
+// ========================================
+els.addColumnBtn.addEventListener('click', () => openColumnModal());
+
+els.exportBtn.addEventListener('click', exportBoard);
+
+els.importBtn.addEventListener('click', () => els.importFile.click());
+
+els.importFile.addEventListener('change', (e) => {
+  if (e.target.files[0]) {
+    importBoard(e.target.files[0]);
+    e.target.value = '';
+  }
+});
+
+els.columnForm.addEventListener('submit', handleColumnSubmit);
+els.cancelColumn.addEventListener('click', closeColumnModal);
+els.closeColumnModal.addEventListener('click', closeColumnModal);
+
+els.taskForm.addEventListener('submit', handleTaskSubmit);
+els.cancelTask.addEventListener('click', closeTaskModal);
+els.closeTaskModal.addEventListener('click', closeTaskModal);
+
+els.moveForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (state.moveTaskData) {
+    const targetColumnId = els.moveTarget.value;
+    const { taskId, columnId } = state.moveTaskData;
+    const taskIndex = state.tasks[columnId].findIndex(t => t.id === taskId);
+    if (taskIndex !== -1) {
+      moveTask(columnId, taskIndex, targetColumnId, (state.tasks[targetColumnId] || []).length);
+    }
+  }
+  els.moveModal.classList.remove('open');
+  state.moveTaskData = null;
+});
+els.cancelMove.addEventListener('click', () => {
+  els.moveModal.classList.remove('open');
+  state.moveTaskData = null;
+});
+els.closeMoveModal.addEventListener('click', () => {
+  els.moveModal.classList.remove('open');
+  state.moveTaskData = null;
+});
+
+els.confirmDelete.addEventListener('click', () => {
+  if (state.deleteTarget) {
+    if (state.deleteTarget.type === 'column') {
+      deleteColumn(state.deleteTarget.id);
+    } else if (state.deleteTarget.type === 'task') {
+      deleteTask(state.deleteTarget.columnId, state.deleteTarget.taskId);
+    }
+    state.deleteTarget = null;
+  }
+  els.deleteModal.classList.remove('open');
+});
+els.cancelDelete.addEventListener('click', () => {
+  state.deleteTarget = null;
+  els.deleteModal.classList.remove('open');
+});
+els.closeDeleteModal.addEventListener('click', () => {
+  state.deleteTarget = null;
+  els.deleteModal.classList.remove('open');
+});
+
+// Theme Toggle
+const themeToggle = document.getElementById('themeToggle');
+const themeIconSun = themeToggle.querySelector('.theme-icon-sun');
+const themeIconMoon = themeToggle.querySelector('.theme-icon-moon');
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('theme', theme);
+  if (theme === 'light') {
+    themeIconSun.style.display = 'block';
+    themeIconMoon.style.display = 'none';
+  } else {
+    themeIconSun.style.display = 'none';
+    themeIconMoon.style.display = 'block';
+  }
+}
+
+function initTheme() {
+  const saved = localStorage.getItem('theme');
+  const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+  const theme = saved || (prefersLight ? 'light' : 'dark');
+  applyTheme(theme);
+}
+
+themeToggle.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+});
+
+// Close modals on Escape
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeColumnModal();
+    closeTaskModal();
+    els.moveModal.classList.remove('open');
+    els.deleteModal.classList.remove('open');
+    hideContextMenu();
+  }
+});
+
+// Click outside modal to close
+[els.columnModal, els.taskModal, els.moveModal, els.deleteModal].forEach(modal => {
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) {
+      if (modal === els.columnModal) closeColumnModal();
+      else if (modal === els.taskModal) closeTaskModal();
+      else if (modal === els.moveModal) { els.moveModal.classList.remove('open'); state.moveTaskData = null; }
+      else if (modal === els.deleteModal) { els.deleteModal.classList.remove('open'); state.deleteTarget = null; }
+    }
+  });
+});
+
+// ========================================
+// Initialize
+// ========================================
+async function init() {
+  try {
+    initTheme();
+    await initDB();
+    renderBoard();
+    setupColumnDragEvents();
+    els.loadingOverlay.classList.add('hidden');
+  } catch (err) {
+    console.error('Failed to initialize:', err);
+    els.loadingOverlay.innerHTML = `
+      <div style="text-align: center; color: var(--text-secondary);">
+        <p>Failed to load database</p>
+        <p style="font-size: 0.875rem; margin-top: var(--space-2);">${err.message}</p>
+      </div>
+    `;
+  }
+}
+
+init();
+  </script>
+</body>
+</html>
